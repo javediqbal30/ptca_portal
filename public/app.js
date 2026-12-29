@@ -63,3 +63,44 @@ document.querySelectorAll('[data-slider]').forEach(root => {
   pause.addEventListener('click', () => { stopped = !stopped; run(); });
   show(0); run();
 });
+const drop = document.querySelector('.drop');
+if (drop) {
+  const close = () => { drop.open = false; };
+  document.addEventListener('click', e => { if (!drop.contains(e.target) || e.target.closest('.mega a')) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drop.open) { close(); drop.querySelector('summary').focus(); } });
+}
+const filter = document.querySelector('[data-filter]');
+if (filter) {
+  const cards = [...document.querySelectorAll('.course')];
+  const run = () => { const f = new FormData(filter), a = f.get('area'), m = f.get('mode'); let n = 0; cards.forEach(x => { const on = (!a || x.dataset.area === a) && (!m || x.dataset.mode.split(' ').includes(m)); x.hidden = !on; n += on; }); filter.querySelector('[data-count]').textContent = n ? `${n} of ${cards.length} courses` : 'No course matches. Try another class type.'; };
+  filter.hidden = false; filter.addEventListener('change', run); run();
+  addEventListener('hashchange', () => { filter.reset(); run(); document.getElementById(location.hash.slice(1))?.scrollIntoView(); });
+}
+// Registration opens one step at a time. Without scripts every step shows on one page.
+const wizard = document.querySelector('[data-wizard]');
+if (wizard) {
+  const form = wizard.querySelector('form'), steps = [...form.querySelectorAll('[data-step]')], rail = [...wizard.querySelectorAll('.rail li')], back = form.querySelector('[data-back]'), next = form.querySelector('[data-next]'), last = steps.length - 1;
+  let at = 0;
+  const match = () => form.confirm.setCustomValidity(form.confirm.value && form.confirm.value !== form.password.value ? 'The two passwords do not match.' : '');
+  form.password.addEventListener('input', match); form.confirm.addEventListener('input', match);
+  const review = () => form.querySelector('[data-review]').replaceChildren(...['name', 'gender', 'dob', 'course', 'batch', 'province', 'city', 'address', 'email', 'phone'].flatMap(k => {
+    const el = form.elements[k]; if (!el.value) return [];
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = el.closest('label').firstChild.textContent.replace(' (optional)', ''); dd.textContent = el.tagName === 'SELECT' ? el.selectedOptions[0].textContent : el.value; return [dt, dd];
+  }));
+  const show = (n, focus) => {
+    at = n; if (n === last) review();
+    steps.forEach((x, i) => { x.hidden = i !== n; });
+    rail.forEach((x, i) => { x.className = i < n ? 'done' : ''; if (i === n) x.setAttribute('aria-current', 'step'); else x.removeAttribute('aria-current'); });
+    back.hidden = !n; next.textContent = n === last ? 'Create account' : 'Next';
+    if (focus) { form.querySelector('.error')?.remove(); steps[n].querySelector('h1').focus({ preventScroll: true }); wizard.scrollIntoView({ block: 'start' }); }
+  };
+  form.noValidate = true;
+  form.addEventListener('submit', e => {
+    const check = at === last ? steps : [steps[at]];
+    for (const s of check) { const bad = [...s.querySelectorAll('input,select')].find(x => !x.checkValidity()); if (bad) { e.preventDefault(); if (at === last) show(steps.indexOf(s)); bad.reportValidity(); return; } }
+    if (at !== last) { e.preventDefault(); show(at + 1, true); }
+  });
+  back.addEventListener('click', () => show(at - 1, true));
+  show(Number(wizard.dataset.start) || 0);
+}

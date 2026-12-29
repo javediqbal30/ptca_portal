@@ -42,6 +42,14 @@ test('full student journey', async () => {
   assert.equal((await client()('/maloomat')).to, '/login?next=%2Fmaloomat');
   for (const p of ['/maloomat?show=vehicles', '/maloomat?show=constructor', '/atl.csv', '/verify?type=atl-files&ref=x']) assert.equal((await b(p)).status, 200);
   for (const [, h] of (await client()('/')).text.matchAll(/href="(\/[^"#]*)/g)) assert.ok((await b(h.replaceAll('&#38;', '&'))).status < 400, h);
+  const n = client(), full = { name: 'New Student', email: 'n@example.test', password: pw, confirm: pw, course: 'sales-tax-course-pakistan', batch: '2026-A', province: 'Sindh', dob: '2000-02-03', phone: '0300 0000000' };
+  assert.match((await n('/register', { ...full, confirm: 'other-password' })).text, /data-start="3"/);
+  assert.equal((await n('/register', { ...full, phone: '<b>' })).status, 400);
+  assert.equal((await n('/register', { ...full, dob: '2000-13-40' })).status, 400);
+  assert.equal((await n('/register', full)).status, 303);
+  assert.match((await n('/dashboard')).text, /Certified Sales Tax Specialist · Batch 2026-A/);
+  assert.equal(JSON.parse(db.prepare("SELECT profile FROM users WHERE email='n@example.test'").get().profile).province, 'Sindh');
+  assert.equal((await n('/courses')).text.match(/<article class="course/g).length, 8);
   const { createReset } = await import('../reset.js');
   const known = await b('/forgot', { email: 'a@example.test' }), unknown = await b('/forgot', { email: 'none@example.test' });
   assert.equal(known.text, unknown.text);
